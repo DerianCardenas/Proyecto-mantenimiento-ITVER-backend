@@ -5,7 +5,7 @@ import * as technicianService from './technicians.service';
 import { CreateTechnicianDto, UpdateTechnicianDto } from './technicians.dto';
 
 function validationMessage(error: any) {
-  return error?.errors?.map((issue: { message: string }) => issue.message).join(', ') || 'Validación fallida';
+  return error?.issues?.map((issue: { message: string }) => issue.message).join(', ') || 'Validación fallida';
 }
 
 function isDuplicateError(error: any) {

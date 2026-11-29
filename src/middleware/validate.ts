@@ -3,9 +3,9 @@
 // ============================================================
 
 import { Request, Response, NextFunction } from 'express';
-import { z, ZodTypeAny } from 'zod';
+import { z } from 'zod';
 
-export function validate(schema: z.ZodTypeAny) {
+export function validate(schema: z.ZodType) {
   return (req: Request, _res: Response, next: NextFunction) => {
     try {
       schema.parse({
@@ -20,7 +20,8 @@ export function validate(schema: z.ZodTypeAny) {
   };
 }
 
-// Synchronous validation that returns errors (ZodIssue inferido)
-export function validateSync(schema: ZodTypeAny, body: unknown) {
+// Synchronous validation that returns errors. Genérico para conservar el tipo
+// de salida del schema en `parsed.data` (zod 4 ya no lo degrada a `any`).
+export function validateSync<T extends z.ZodType>(schema: T, body: unknown) {
   return schema.safeParse(body);
 }

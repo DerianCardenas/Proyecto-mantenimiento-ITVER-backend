@@ -3,16 +3,21 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Client, ClientConfig } from 'pg';
 
-const MIGRATIONS = [
+export const MIGRATIONS = [
   { version: '001', file: '001_initial_schema.sql' },
   { version: '002', file: '002_force_rls.sql' },
   { version: '003', file: '003_technician_password_policy.sql' },
 ] as const;
 
-const DOMAIN_TABLES = ['users', 'buildings', 'tickets', 'ticket_documents'];
+export const DOMAIN_TABLES = ['users', 'buildings', 'tickets', 'ticket_documents'];
 const LOCK_ID = 8241001;
 
-function adminConfig(): ClientConfig {
+// Subconjunto mínimo de `pg.Client` que usa el runner (facilita los tests).
+export interface MigrationClient {
+  query<R = any>(text: string, values?: unknown[]): Promise<{ rows: R[]; rowCount: number | null }>;
+}
+
+export function adminConfig(): ClientConfig {
   const connectionString = process.env.DATABASE_URL?.trim();
   if (connectionString) return { connectionString, application_name: 'sgm-itver-migrations' };
 
@@ -30,7 +35,7 @@ function adminConfig(): ClientConfig {
   };
 }
 
-function applicationCredentials(): { role: string; password: string } {
+export function applicationCredentials(): { role: string; password: string } {
   const role = process.env.DB_USER?.trim() || 'sgm_app';
   const password = process.env.DB_PASSWORD?.trim() || '';
 
@@ -47,11 +52,11 @@ function applicationCredentials(): { role: string; password: string } {
   return { role, password };
 }
 
-function migrationSql(file: string): string {
+export function migrationSql(file: string): string {
   return readFileSync(resolve(__dirname, '../../migrations', file), 'utf8');
 }
 
-async function ensureLedger(client: Client): Promise<void> {
+export async function ensureLedger(client: MigrationClient): Promise<void> {
   await client.query(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       version VARCHAR(32) PRIMARY KEY,
@@ -61,7 +66,7 @@ async function ensureLedger(client: Client): Promise<void> {
   `);
 }
 
-async function verifySafeBaseline(client: Client): Promise<void> {
+export async function verifySafeBaseline(client: MigrationClient): Promise<void> {
   const ledger = await client.query<{ count: number }>(
     'SELECT COUNT(*)::int AS count FROM schema_migrations'
   );
@@ -85,7 +90,7 @@ async function verifySafeBaseline(client: Client): Promise<void> {
   }
 }
 
-async function applyPendingMigrations(client: Client): Promise<void> {
+export async function applyPendingMigrations(client: MigrationClient): Promise<void> {
   const appliedResult = await client.query<{ version: string }>('SELECT version FROM schema_migrations');
   const applied = new Set(appliedResult.rows.map((row) => row.version));
 
@@ -111,7 +116,7 @@ async function applyPendingMigrations(client: Client): Promise<void> {
   }
 }
 
-async function provisionApplicationRole(client: Client): Promise<void> {
+export async function provisionApplicationRole(client: MigrationClient): Promise<void> {
   const { role, password } = applicationCredentials();
   await client.query("SELECT set_config('app.bootstrap_role', $1, false)", [role]);
   await client.query("SELECT set_config('app.bootstrap_password', $1, false)", [password]);
@@ -178,7 +183,9 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
-  console.error('[MIGRATION] Failed:', error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((error: unknown) => {
+    console.error('[MIGRATION] Failed:', error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}

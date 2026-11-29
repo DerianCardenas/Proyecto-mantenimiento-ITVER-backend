@@ -13,18 +13,30 @@ function toCamel(str: string): string {
   return result;
 }
 
-// Convert a single object's keys from snake_case to camelCase
-export function snakeToCamel(obj: Record<string, unknown>): Record<string, unknown> | Record<string, unknown>[] {
-  if (Array.isArray(obj)) return (obj as Record<string, unknown>[]).map(snakeToCamel) as Record<string, unknown>[];
-  if (obj instanceof Date) return obj.toISOString() as unknown as Record<string, unknown>;
-  if (obj === null || typeof obj !== 'object') return {};
+// Recursively converts any value, preserving primitives, arrays (incl. arrays
+// of primitives), Dates (→ ISO string) y objetos anidados. Antes los arrays de
+// primitivos y los nulos anidados se perdían (se devolvía `{}`).
+function convert(value: unknown): unknown {
+  if (value === null || value === undefined) return value;
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(convert);
+  // Buffer/typed arrays y otros objetos no-planos se devuelven tal cual.
+  if (Buffer.isBuffer(value) || ArrayBuffer.isView(value)) return value;
+  if (typeof value !== 'object') return value;
+  // Solo re-mapeamos las claves de objetos planos.
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return value;
 
   const result: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(obj)) {
-    const camelKey = toCamel(key);
-    result[camelKey] = typeof value === 'object' && value !== null ? snakeToCamel(value as Record<string, unknown>) : value;
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    result[toCamel(key)] = convert(val);
   }
   return result;
+}
+
+// Convert a single object's keys from snake_case to camelCase (recursivo).
+export function snakeToCamel(obj: Record<string, unknown>): Record<string, unknown> | Record<string, unknown>[] {
+  return convert(obj) as Record<string, unknown> | Record<string, unknown>[];
 }
 
 // Convert an array of objects

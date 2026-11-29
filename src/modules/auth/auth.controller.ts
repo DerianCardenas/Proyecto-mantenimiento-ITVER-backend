@@ -12,7 +12,7 @@ import { successResponse, errorResponse, createdResponse } from '../../utils/res
 export const register = async (req: Request, res: Response) => {
   const result = validateSync(RegisterUserDto, req.body);
   if (!result.success) {
-    const messages = result.error?.errors.map((e) => e.message).join(', ') || 'Validación fallida';
+    const messages = result.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
     return errorResponse(res, messages, 400);
   }
 
@@ -38,7 +38,7 @@ export const register = async (req: Request, res: Response) => {
 export const login = async (req: Request, res: Response) => {
   const result = validateSync(LoginUserDto, req.body);
   if (!result.success) {
-    const messages = result.error?.errors.map((e) => e.message).join(', ') || 'Validación fallida';
+    const messages = result.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
     return errorResponse(res, messages, 400);
   }
 
@@ -69,7 +69,7 @@ export const getMe = async (req: Request, res: Response) => {
 export const changePassword = async (req: Request, res: Response) => {
   const result = validateSync(ChangePasswordDto, req.body);
   if (!result.success) {
-    const messages = result.error?.errors.map((e) => e.message).join(', ') || 'Validación fallida';
+    const messages = result.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
     return errorResponse(res, messages, 400);
   }
 
@@ -97,7 +97,7 @@ export const updateUser = async (req: Request, res: Response) => {
   try {
     const result = validateSync(UpdateUserDto, req.body);
     if (!result.success) {
-      const messages = result.error?.errors.map((e) => e.message).join(', ') || 'Validación fallida';
+      const messages = result.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
       return errorResponse(res, messages, 400);
     }
 

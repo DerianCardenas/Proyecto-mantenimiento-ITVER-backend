@@ -15,7 +15,7 @@ export const list = async (req: Request, res: Response) => {
   try {
     const result = validateSync(TicketQueryDto, req.query);
     if (!result.success) {
-      const messages = result.error?.errors.map((e) => e.message).join(', ') || 'Validación fallida';
+      const messages = result.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
       return errorResponse(res, messages, 400);
     }
 
@@ -61,7 +61,7 @@ export const create = async (req: Request, res: Response) => {
   try {
     const result = validateSync(CreateTicketDto, req.body);
     if (!result.success) {
-      const messages = result.error?.errors.map((e) => e.message).join(', ') || 'Validación fallida';
+      const messages = result.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
       return errorResponse(res, messages, 400);
     }
 
@@ -94,7 +94,7 @@ export const update = async (req: Request, res: Response) => {
   try {
     const result = validateSync(UpdateTicketDto, req.body);
     if (!result.success) {
-      const messages = result.error?.errors.map((e) => e.message).join(', ') || 'Validación fallida';
+      const messages = result.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
       return errorResponse(res, messages, 400);
     }
 
@@ -115,7 +115,7 @@ export const updateStatus = async (req: Request, res: Response) => {
   try {
     const result = validateSync(UpdateStatusDto, req.body);
     if (!result.success) {
-      const messages = result.error?.errors.map((e) => e.message).join(', ') || 'Validación fallida';
+      const messages = result.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
       return errorResponse(res, messages, 400);
     }
 

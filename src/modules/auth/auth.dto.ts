@@ -11,7 +11,7 @@ export const RegisterUserDto = z.object({
   password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres'),
   fullName: z.string().min(1, 'El nombre completo es obligatorio'),
   role: z.enum(['admin', 'technician', 'receptionist'], {
-    errorMap: () => ({ message: 'Rol inválido' }),
+    error: 'Rol inválido',
   }),
 });
 

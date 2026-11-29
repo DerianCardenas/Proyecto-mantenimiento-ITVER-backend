@@ -7,12 +7,23 @@
 
 import { TicketPriority } from '../../types';
 
-// pdfjs-dist (build legacy, CommonJS) para extraer texto en Node.
-// Se tipa como `any` porque el subpath legacy no expone sus tipos.
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const pdfjsLib: any = require('pdfjs-dist/legacy/build/pdf.js');
+// pdfjs-dist 6.x es ESM puro. Como este backend compila a CommonJS, usamos un
+// import dinámico real (no transpilado a require) para cargar el build legacy.
+// El `new Function` evita que tsc degrade el import() a require() y rompa el ESM.
+const dynamicImport = new Function('specifier', 'return import(specifier)') as (
+  specifier: string
+) => Promise<any>;
+
+let pdfjsLibPromise: Promise<any> | null = null;
+function loadPdfjs(): Promise<any> {
+  if (!pdfjsLibPromise) {
+    pdfjsLibPromise = dynamicImport('pdfjs-dist/legacy/build/pdf.mjs');
+  }
+  return pdfjsLibPromise;
+}
 
 async function extractText(buffer: Buffer): Promise<string> {
+  const pdfjsLib = await loadPdfjs();
   const data = new Uint8Array(buffer);
   const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false, useSystemFonts: true }).promise;
 
