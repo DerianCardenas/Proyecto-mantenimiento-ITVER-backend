@@ -24,6 +24,12 @@ export async function createTicket(data: {
   attentionDate?: string;
   recommendations?: string;
   observations?: string;
+  folio?: string | null;
+  requesterName?: string | null;
+  requesterArea?: string | null;
+  requestDate?: string | null;
+  requestCategory?: string | null;
+  room?: string | null;
   priority: string;
   createdBy: string;
 }, db: DB = pool): Promise<Ticket> {
@@ -31,8 +37,8 @@ export async function createTicket(data: {
   if (data.assignedTo && !technician) throw new Error('El técnico seleccionado no está activo');
 
   const result = await db.query(
-    `INSERT INTO tickets (title, description, building_id, building_name, technician_name, attention_date, recommendations, observations, priority, status, created_by, assigned_to, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', $10, $11, NOW(), NOW())
+    `INSERT INTO tickets (title, description, building_id, building_name, technician_name, attention_date, recommendations, observations, priority, status, created_by, assigned_to, folio, requester_name, requester_area, request_date, request_category, room, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', $10, $11, $12, $13, $14, $15, $16, $17, NOW(), NOW())
      RETURNING *`,
     [
       data.title,
@@ -46,6 +52,12 @@ export async function createTicket(data: {
       data.priority,
       data.createdBy,
       technician?.id ?? null,
+      data.folio || null,
+      data.requesterName || null,
+      data.requesterArea || null,
+      data.requestDate ?? null,
+      data.requestCategory || null,
+      data.room || null,
     ]
   );
 
@@ -57,6 +69,7 @@ export async function getTickets(filters: {
   priority?: TicketPriority;
   buildingName?: string;
   technicianName?: string;
+  folio?: string;
   page?: number;
   limit?: number;
   sort?: string;
@@ -86,6 +99,12 @@ export async function getTickets(filters: {
   if (filterParams.technicianName) {
     conditions.push(`technician_name ILIKE $${paramIndex}`);
     values.push(`%${filterParams.technicianName}%`);
+    paramIndex++;
+  }
+
+  if (filterParams.folio) {
+    conditions.push(`folio ILIKE $${paramIndex}`);
+    values.push(`%${filterParams.folio}%`);
     paramIndex++;
   }
 
@@ -149,6 +168,12 @@ export async function updateTicket(id: string, data: {
   attentionDate?: string;
   recommendations?: string;
   observations?: string;
+  folio?: string | null;
+  requesterName?: string | null;
+  requesterArea?: string | null;
+  requestDate?: string | null;
+  requestCategory?: string | null;
+  room?: string | null;
   priority?: string;
 }, db: DB = pool): Promise<Ticket | null> {
   const existing = await getTicketById(id, db);
@@ -215,6 +240,18 @@ export async function updateTicket(id: string, data: {
     fields.push(`priority = $${paramIndex}`);
     values.push(data.priority);
     paramIndex++;
+  }
+
+  const requestFields: [keyof typeof data, string][] = [
+    ['folio', 'folio'], ['requesterName', 'requester_name'], ['requesterArea', 'requester_area'],
+    ['requestDate', 'request_date'], ['requestCategory', 'request_category'], ['room', 'room'],
+  ];
+  for (const [key, column] of requestFields) {
+    if (data[key] !== undefined) {
+      fields.push(`${column} = $${paramIndex}`);
+      values.push(data[key] || null);
+      paramIndex++;
+    }
   }
 
   fields.push(`updated_at = NOW()`);

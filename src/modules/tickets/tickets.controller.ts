@@ -24,6 +24,7 @@ export const list = async (req: Request, res: Response) => {
       priority?: string;
       buildingName?: string;
       technicianName?: string;
+      folio?: string;
       page?: number;
       limit?: number;
       sort?: string;
@@ -34,6 +35,7 @@ export const list = async (req: Request, res: Response) => {
       priority: data.priority as any,
       buildingName: data.buildingName,
       technicianName: data.technicianName,
+      folio: data.folio,
       page: data.page,
       limit: data.limit,
       sort: data.sort || 'created_at DESC',
@@ -75,6 +77,12 @@ export const create = async (req: Request, res: Response) => {
       attentionDate?: string;
       recommendations?: string;
       observations?: string;
+      folio?: string | null;
+      requesterName?: string | null;
+      requesterArea?: string | null;
+      requestDate?: string | null;
+      requestCategory?: string | null;
+      room?: string | null;
       priority: string;
     };
 
@@ -86,6 +94,9 @@ export const create = async (req: Request, res: Response) => {
 
     res.status(201).json({ success: true, data: ticket, message: 'Ticket creado exitosamente' });
   } catch (err: any) {
+    if (err?.code === '23505' && String(err?.constraint).includes('folio')) {
+      return errorResponse(res, 'Ya existe un ticket con ese folio', 409);
+    }
     errorResponse(res, err.message || 'Error al crear ticket', 500);
   }
 };
@@ -107,6 +118,9 @@ export const update = async (req: Request, res: Response) => {
 
     successResponse(res, ticket, 'Ticket actualizado exitosamente');
   } catch (err: any) {
+    if (err?.code === '23505' && String(err?.constraint).includes('folio')) {
+      return errorResponse(res, 'Ya existe un ticket con ese folio', 409);
+    }
     errorResponse(res, err.message || 'Error al actualizar ticket', 500);
   }
 };

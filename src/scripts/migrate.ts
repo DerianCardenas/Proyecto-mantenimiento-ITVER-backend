@@ -7,6 +7,8 @@ export const MIGRATIONS = [
   { version: '001', file: '001_initial_schema.sql' },
   { version: '002', file: '002_force_rls.sql' },
   { version: '003', file: '003_technician_password_policy.sql' },
+  { version: '004', file: '004_buildings_catalog.sql' },
+  { version: '005', file: '005_ticket_request_fields.sql' },
 ] as const;
 
 export const DOMAIN_TABLES = ['users', 'buildings', 'tickets', 'ticket_documents'];

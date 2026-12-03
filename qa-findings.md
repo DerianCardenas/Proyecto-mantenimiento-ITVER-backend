@@ -30,7 +30,7 @@ Cubiertas con Vitest (2026-11-28), con cliente de BD mockeado donde aplica:
 Pendiente (requiere BD/servicios en vivo, fuera del alcance unitario):
 
 - [ ] Pruebas de integración end-to-end de RLS contra PostgreSQL real.
-- [ ] Upload/download de documentos contra S3 (Backblaze) real.
+- [x] Upload/download contra S3 (Backblaze) real verificado 2026-12-02.
 
 ## Verificación de despliegue 001
 

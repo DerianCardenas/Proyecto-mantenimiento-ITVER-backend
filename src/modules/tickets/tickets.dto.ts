@@ -18,6 +18,12 @@ export const CreateTicketDto = z.object({
   attentionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha debe tener formato AAAA-MM-DD').nullable().optional(),
   recommendations: z.string().optional(),
   observations: z.string().optional(),
+  folio: z.string().trim().max(60).nullable().optional(),
+  requesterName: z.string().trim().max(150).nullable().optional(),
+  requesterArea: z.string().trim().max(200).nullable().optional(),
+  requestDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha de solicitud debe tener formato AAAA-MM-DD').nullable().optional(),
+  requestCategory: z.string().trim().max(100).nullable().optional(),
+  room: z.string().trim().max(50).nullable().optional(),
   priority: TicketPriorityEnum.default('medium'),
 });
 
@@ -31,6 +37,12 @@ export const UpdateTicketDto = z.object({
   attentionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha debe tener formato AAAA-MM-DD').nullable().optional(),
   recommendations: z.string().optional(),
   observations: z.string().optional(),
+  folio: z.string().trim().max(60).nullable().optional(),
+  requesterName: z.string().trim().max(150).nullable().optional(),
+  requesterArea: z.string().trim().max(200).nullable().optional(),
+  requestDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha de solicitud debe tener formato AAAA-MM-DD').nullable().optional(),
+  requestCategory: z.string().trim().max(100).nullable().optional(),
+  room: z.string().trim().max(50).nullable().optional(),
   priority: TicketPriorityEnum.optional(),
 });
 
@@ -43,6 +55,7 @@ export const TicketQueryDto = z.object({
   priority: TicketPriorityEnum.optional(),
   buildingName: z.string().optional(),
   technicianName: z.string().optional(),
+  folio: z.string().optional(),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().min(1).max(100).default(10),
   sort: z.string().optional(),

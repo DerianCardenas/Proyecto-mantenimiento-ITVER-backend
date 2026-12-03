@@ -25,7 +25,8 @@ function loadPdfjs(): Promise<any> {
 async function extractText(buffer: Buffer): Promise<string> {
   const pdfjsLib = await loadPdfjs();
   const data = new Uint8Array(buffer);
-  const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false, useSystemFonts: true }).promise;
+  const loadingTask = pdfjsLib.getDocument({ data, isEvalSupported: false, useSystemFonts: true });
+  const doc = await loadingTask.promise;
 
   let fullText = '';
   for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
@@ -37,7 +38,8 @@ async function extractText(buffer: Buffer): Promise<string> {
     fullText += pageText + '\n';
   }
 
-  await doc.destroy();
+  // pdfjs 6.x: destroy() vive en el loadingTask, no en el documento.
+  await loadingTask.destroy();
   return fullText;
 }
 
@@ -48,6 +50,9 @@ export interface ParsedSolicitud {
   fecha: string | null;
   categoria: string | null;
   descripcion: string | null;
+  fechaIso: string | null;
+  edificio: string | null; // letra de edificio del plano (A–Y), inferida de la descripción
+  aula: string | null;
 }
 
 export interface ImportTicketSuggestion {
@@ -85,18 +90,49 @@ function detectCategoria(text: string): string | null {
   return null;
 }
 
+const MESES: Record<string, number> = {
+  enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7,
+  agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
+};
+
+// "01 de Junio de 2026" -> "2026-06-01"
+export function parseFechaEs(value: string | null): string | null {
+  if (!value) return null;
+  const m = value.match(/(\d{1,2})\s+de\s+([a-záéíóú]+)\s+de\s+(\d{4})/i);
+  if (!m) return null;
+  const month = MESES[m[2].toLowerCase().normalize('NFC')];
+  if (!month) return null;
+  return `${m[3]}-${String(month).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+}
+
+// "clima del E104" / "edificio K, salón 12" -> edificio K/E, aula 104
+export function detectLocation(text: string | null): { edificio: string | null; aula: string | null } {
+  if (!text) return { edificio: null, aula: null };
+  const code = text.match(/\b([A-HJ-Y])[\s-]?(\d{2,3})\b/);
+  if (code) return { edificio: code[1].toUpperCase(), aula: code[2] };
+  const named = text.match(/\bedificio\s+([A-HJ-Y])\b/i);
+  return { edificio: named ? named[1].toUpperCase() : null, aula: null };
+}
+
 function parseFields(text: string): ParsedSolicitud {
   const descripcionMatch = text.match(
     /Descripci[oó]n\s+del\s+servicio[^:\n]*:\s*([\s\S]*?)(?:C\.?\s*c\.?\s*p\.?|$)/i
   );
 
+  const descripcion = descripcionMatch ? cleanup(descripcionMatch[1]) : null;
+  const fecha = matchField(text, /Fecha\s+de\s+Elaboraci[oó]n\s*:\s*([^\n]+)/i);
+  const { edificio, aula } = detectLocation(descripcion);
+
   return {
     folio: matchField(text, /Folio\s*:\s*([^\n]+)/i),
     area: matchField(text, /[ÁA]rea\s+Solicitante\s*:\s*([^\n]+)/i),
     solicitante: matchField(text, /Nombre\s+y\s+Firma\s+Solicitante\s*:\s*([^\n]+)/i),
-    fecha: matchField(text, /Fecha\s+de\s+Elaboraci[oó]n\s*:\s*([^\n]+)/i),
+    fecha,
+    fechaIso: parseFechaEs(fecha),
+    edificio,
+    aula,
     categoria: detectCategoria(text),
-    descripcion: descripcionMatch ? cleanup(descripcionMatch[1]) : null,
+    descripcion,
   };
 }
 
@@ -111,15 +147,10 @@ function buildTitle(parsed: ParsedSolicitud): string {
   return 'Solicitud de mantenimiento correctivo';
 }
 
-function buildObservations(parsed: ParsedSolicitud): string {
-  const lines: string[] = [];
-  if (parsed.folio) lines.push(`Folio: ${parsed.folio}`);
-  if (parsed.area) lines.push(`Área solicitante: ${parsed.area}`);
-  if (parsed.solicitante) lines.push(`Solicitante: ${parsed.solicitante}`);
-  if (parsed.fecha) lines.push(`Fecha de elaboración: ${parsed.fecha}`);
-  if (parsed.categoria) lines.push(`Categoría: ${parsed.categoria}`);
-  if (lines.length) lines.unshift('Importado desde PDF de solicitud:');
-  return lines.join('\n');
+// Los datos de la solicitud ahora viven en columnas propias (migración 005);
+// las observaciones quedan libres para el técnico.
+function buildObservations(_parsed: ParsedSolicitud): string {
+  return '';
 }
 
 export async function parseSolicitudPdf(buffer: Buffer): Promise<ImportTicketSuggestion> {

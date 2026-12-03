@@ -23,3 +23,11 @@ Actualizada: 2026-10-26. Este archivo registra el estado operativo verificado en
 ## Frontend relacionado
 - Repositorio hermano `../Proyecto-mantenimiento-ITVER`.
 - Desplegado en Railway con Railpack (`https://hearty-caring-production.up.railway.app`) y `.node-version` `22.23.4`.
+
+## Catálogo de edificios y solicitudes PDF (2026-12-02)
+- **S3 (Backblaze B2)** verificado: subida/descarga/borrado OK con bucket `mantenimiento-itver`; variables `S3_*` configuradas en Railway.
+- **Migración 004**: catálogo oficial de 24 edificios del plano (A–Y sin I), nombre `X - Descripción corta`, `location` TEXT con la leyenda completa. Retiró los edificios genéricos de la semilla.
+- **Migración 005**: columnas `folio` (único), `requester_name`, `requester_area`, `request_date`, `request_category`, `room` en `tickets`. El importador PDF las llena; un folio duplicado devuelve 409. Filtro `?folio=` en `GET /api/tickets`.
+- **Fix**: `pdfjs-dist` 6 → `destroy()` está en el `loadingTask` (el importador fallaba desde el 28-nov).
+- El importador infiere edificio/aula de la descripción (p.ej. "E104" → E, 104) y convierte la fecha a ISO.
+- 004 y 005 se aplicaron a producción manualmente (SQL + ledger) para no ejecutar el `ALTER ROLE` del runner sin el `DB_PASSWORD` real.

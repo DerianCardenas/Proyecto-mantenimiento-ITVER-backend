@@ -47,6 +47,12 @@ export interface Ticket {
   attention_date: string | null;
   recommendations: string | null;
   observations: string | null;
+  folio: string | null;
+  requester_name: string | null;
+  requester_area: string | null;
+  request_date: string | null;
+  request_category: string | null;
+  room: string | null;
   status: TicketStatus;
   priority: TicketPriority;
   created_by: string | null;
