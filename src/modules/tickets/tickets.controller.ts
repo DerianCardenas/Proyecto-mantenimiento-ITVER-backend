@@ -89,10 +89,14 @@ export const create = async (req: Request, res: Response) => {
     };
 
     const requester = req.user as { id: string; role: string };
+    // Un técnico con permiso crea el ticket en estado pendiente y asignado a sí mismo.
+    const scoped = requester.role === 'technician'
+      ? { ...data, status: 'pending', assignedTo: requester.id }
+      : data;
     const ticket = await ticketService.createTicket({
-      ...data,
+      ...scoped,
       createdBy: requester.id,
-    }, (req as any).dbClient);
+    } as any, (req as any).dbClient);
 
     res.status(201).json({ success: true, data: ticket, message: 'Ticket creado exitosamente' });
   } catch (err: any) {
@@ -111,7 +115,13 @@ export const update = async (req: Request, res: Response) => {
       return errorResponse(res, messages, 400);
     }
 
-    const data = result.data as Record<string, unknown>;
+    const data = { ...(result.data as Record<string, unknown>) };
+    // El estado y la asignación no se tocan al editar como técnico:
+    // el estado solo cambia por PATCH /:id/status (con sus reglas) o por el admin.
+    if ((req.user as { role: string }).role === 'technician') {
+      delete data.status;
+      delete data.assignedTo;
+    }
     const ticket = await ticketService.updateTicket(req.params.id, data, (req as any).dbClient);
 
     if (!ticket) {

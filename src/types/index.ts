@@ -24,6 +24,8 @@ export interface UserResponse {
   fullName: string;
   isActive: boolean;
   mustChangePassword: boolean;
+  canCreateTickets?: boolean;
+  canEditTickets?: boolean;
   createdAt: string;
 }
 

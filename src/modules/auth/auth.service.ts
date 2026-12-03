@@ -51,6 +51,8 @@ export async function registerUser(data: {
     fullName: userResponse.fullName as string,
     isActive: userResponse.isActive as boolean,
     mustChangePassword: userResponse.mustChangePassword as boolean,
+    canCreateTickets: Boolean(userResponse.canCreateTickets),
+    canEditTickets: Boolean(userResponse.canEditTickets),
     createdAt: userResponse.createdAt as string,
   } as UserResponse;
 }
@@ -92,6 +94,8 @@ export async function loginUser(email: string, password: string): Promise<{ toke
     fullName: userWithoutPassword.fullName as string,
     isActive: userWithoutPassword.isActive as boolean,
     mustChangePassword: userWithoutPassword.mustChangePassword as boolean,
+    canCreateTickets: Boolean(userWithoutPassword.canCreateTickets),
+    canEditTickets: Boolean(userWithoutPassword.canEditTickets),
     createdAt: userWithoutPassword.createdAt as string,
   } as UserResponse;
 
@@ -116,6 +120,8 @@ export async function getUserById(id: string, db: any = pool): Promise<UserRespo
     fullName: userWithoutPassword.fullName as string,
     isActive: userWithoutPassword.isActive as boolean,
     mustChangePassword: userWithoutPassword.mustChangePassword as boolean,
+    canCreateTickets: Boolean(userWithoutPassword.canCreateTickets),
+    canEditTickets: Boolean(userWithoutPassword.canEditTickets),
     createdAt: userWithoutPassword.createdAt as string,
   } as UserResponse;
 }
@@ -134,7 +140,9 @@ export async function listUsers(db: any = pool): Promise<UserResponse[]> {
       fullName: userWithoutPassword.fullName as string,
       isActive: userWithoutPassword.isActive as boolean,
       mustChangePassword: userWithoutPassword.mustChangePassword as boolean,
-      createdAt: userWithoutPassword.createdAt as string,
+      canCreateTickets: Boolean(userWithoutPassword.canCreateTickets),
+    canEditTickets: Boolean(userWithoutPassword.canEditTickets),
+    createdAt: userWithoutPassword.createdAt as string,
     } as UserResponse;
   });
 }
@@ -162,6 +170,8 @@ export async function updateUser(id: string, data: { fullName?: string; role?: s
     fullName: userWithoutPassword.fullName as string,
     isActive: userWithoutPassword.isActive as boolean,
     mustChangePassword: userWithoutPassword.mustChangePassword as boolean,
+    canCreateTickets: Boolean(userWithoutPassword.canCreateTickets),
+    canEditTickets: Boolean(userWithoutPassword.canEditTickets),
     createdAt: userWithoutPassword.createdAt as string,
   } as UserResponse;
 }
@@ -188,6 +198,8 @@ export async function changePassword(id: string, password: string, db: any = poo
     fullName: userWithoutPassword.fullName as string,
     isActive: userWithoutPassword.isActive as boolean,
     mustChangePassword: userWithoutPassword.mustChangePassword as boolean,
+    canCreateTickets: Boolean(userWithoutPassword.canCreateTickets),
+    canEditTickets: Boolean(userWithoutPassword.canEditTickets),
     createdAt: userWithoutPassword.createdAt as string,
   } as UserResponse;
 }

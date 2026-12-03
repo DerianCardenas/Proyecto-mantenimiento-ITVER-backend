@@ -7,6 +7,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import * as ticketController from './tickets.controller';
 import { requireRole } from '../../middleware/authMiddleware';
+import { requireTicketPermission } from '../../middleware/ticketPermissions';
 
 const router = Router();
 
@@ -18,9 +19,9 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 router.get('/stats', ticketController.getStats);
 router.post('/import/parse', requireRole('admin'), upload.single('file'), ticketController.importParse);
 router.get('/', ticketController.list);
-router.post('/', requireRole('admin'), ticketController.create);
+router.post('/', requireTicketPermission('create'), ticketController.create);
 router.get('/:id', ticketController.getById);
-router.put('/:id', requireRole('admin'), ticketController.update);
+router.put('/:id', requireTicketPermission('edit'), ticketController.update);
 router.patch('/:id/status', ticketController.updateStatus);
 router.delete('/:id', requireRole('admin'), ticketController.remove);
 

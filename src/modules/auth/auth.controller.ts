@@ -7,6 +7,8 @@ import { Request, Response } from 'express';
 import { validateSync } from '../../middleware/validate';
 import { RegisterUserDto, LoginUserDto, UpdateUserDto, ChangePasswordDto } from './auth.dto';
 import * as authService from './auth.service';
+import { SignupTechnicianDto } from '../technicians/technicians.dto';
+import { createTechnician } from '../technicians/technicians.service';
 import { successResponse, errorResponse, createdResponse } from '../../utils/response';
 
 export const register = async (req: Request, res: Response) => {
@@ -118,5 +120,23 @@ export const updateUser = async (req: Request, res: Response) => {
     successResponse(res, user, 'Usuario actualizado exitosamente');
   } catch (err: any) {
     errorResponse(res, err.message || 'Error al actualizar usuario', 500);
+  }
+};
+
+export const signup = async (req: Request, res: Response) => {
+  const parsed = validateSync(SignupTechnicianDto, req.body);
+  if (!parsed.success) {
+    const messages = parsed.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
+    return errorResponse(res, messages, 400);
+  }
+  try {
+    // Autoregistro: siempre rol técnico, sin permisos extra y sin cambio de contraseña forzado.
+    const user = await createTechnician(parsed.data as any, { mustChangePassword: false });
+    createdResponse(res, user, 'Cuenta creada. Ya puedes iniciar sesión.');
+  } catch (err: any) {
+    if (err?.code === '23505' || String(err?.message || '').toLowerCase().includes('duplicate')) {
+      return errorResponse(res, 'Ya existe una cuenta con ese correo electrónico', 409);
+    }
+    errorResponse(res, err.message || 'No se pudo crear la cuenta', 500);
   }
 };

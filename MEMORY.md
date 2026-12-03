@@ -44,3 +44,9 @@ Actualizada: 2026-12-02. Este archivo registra el estado operativo verificado en
 - Técnico solo borra sus documentos mientras el ticket esté pending/in_progress.
 - Nuevo filtro `?month=YYYY-MM` (por `created_at`) en `GET /tickets` y `/tickets/stats`. Tests: `tests/technicianStatus.test.ts` (48 pasan).
 - Evidencia del técnico: solo JPG/PNG, ≤5 MB c/u, máx. 5 por ticket (validado en `documents.controller` vía `checkTechnicianEvidence`).
+
+## Autoregistro y permisos por técnico (2026-12-02)
+- Migración `006_technician_ticket_permissions.sql` aplicada en local y Railway: columnas `can_create_tickets` y `can_edit_tickets` (default `false`) en `users`.
+- `POST /api/auth/signup`: autoregistro público de técnicos (`SignupTechnicianDto`, límite 5/hora por IP, rol `technician`, `must_change_password = false`, sin permisos extra).
+- `POST/PUT /api/technicians`: el admin puede crear técnicos y asignar/editar `canCreateTickets` y `canEditTickets`.
+- `requireTicketPermission('create' | 'edit')` en `POST /api/tickets` y `PUT /api/tickets/:id` (consulta en BD por petición). Un técnico con permiso crea tickets en `pending` asignados a sí mismo y al editar no puede modificar `status` ni `assignedTo` (cierre/completado sigue siendo exclusivo del admin). Tests: `tests/ticketPermissions.test.ts` (53 pasan).
