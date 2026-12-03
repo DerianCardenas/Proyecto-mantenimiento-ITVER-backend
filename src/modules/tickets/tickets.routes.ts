@@ -18,10 +18,10 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 router.get('/stats', ticketController.getStats);
 router.post('/import/parse', requireRole('admin'), upload.single('file'), ticketController.importParse);
 router.get('/', ticketController.list);
-router.post('/', ticketController.create);
+router.post('/', requireRole('admin'), ticketController.create);
 router.get('/:id', ticketController.getById);
-router.put('/:id', ticketController.update);
+router.put('/:id', requireRole('admin'), ticketController.update);
 router.patch('/:id/status', ticketController.updateStatus);
-router.delete('/:id', ticketController.remove);
+router.delete('/:id', requireRole('admin'), ticketController.remove);
 
 export default router;

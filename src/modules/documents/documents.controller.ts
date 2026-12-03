@@ -50,6 +50,13 @@ export const download = async (req: Request, res: Response) => {
 
 export const remove = async (req: Request, res: Response) => {
   try {
+    const requester = req.user as { id: string; role: string };
+    if (requester.role === 'technician') {
+      const allowed = await documentService.technicianCanDelete(req.params.id, requester.id, (req as any).dbClient);
+      if (!allowed) {
+        return errorResponse(res, 'Solo puedes eliminar tus propios documentos mientras el ticket no esté resuelto', 403);
+      }
+    }
     const deleted = await documentService.deleteDocument(req.params.id, (req as any).dbClient);
     if (!deleted) {
       return notFoundResponse(res, 'Documento no encontrado');

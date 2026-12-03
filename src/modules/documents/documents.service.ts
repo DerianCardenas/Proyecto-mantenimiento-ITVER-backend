@@ -63,6 +63,17 @@ export async function getDocument(fileKey: string, db: DB = pool): Promise<{ doc
   return { document, downloadUrl };
 }
 
+// Un técnico solo borra sus propios documentos y mientras el ticket siga abierto
+// (así no puede quitar la evidencia de un ticket ya resuelto).
+export async function technicianCanDelete(id: string, userId: string, db: DB = pool): Promise<boolean> {
+  const r = await db.query(
+    `SELECT 1 FROM ticket_documents d JOIN tickets t ON t.id = d.ticket_id
+     WHERE d.id = $1 AND d.uploaded_by = $2 AND t.status IN ('pending', 'in_progress')`,
+    [id, userId]
+  );
+  return (r.rowCount ?? 0) > 0;
+}
+
 export async function deleteDocument(id: string, db: DB = pool): Promise<boolean> {
   const docResult = await db.query('SELECT file_key FROM ticket_documents WHERE id = $1', [id]);
 

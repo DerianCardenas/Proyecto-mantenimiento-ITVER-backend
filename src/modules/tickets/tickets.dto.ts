@@ -56,6 +56,7 @@ export const TicketQueryDto = z.object({
   buildingName: z.string().optional(),
   technicianName: z.string().optional(),
   folio: z.string().optional(),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'month debe tener formato YYYY-MM').optional(),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().min(1).max(100).default(10),
   sort: z.string().optional(),

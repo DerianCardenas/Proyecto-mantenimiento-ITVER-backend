@@ -70,6 +70,7 @@ export async function getTickets(filters: {
   buildingName?: string;
   technicianName?: string;
   folio?: string;
+  month?: string;
   page?: number;
   limit?: number;
   sort?: string;
@@ -105,6 +106,12 @@ export async function getTickets(filters: {
   if (filterParams.folio) {
     conditions.push(`folio ILIKE $${paramIndex}`);
     values.push(`%${filterParams.folio}%`);
+    paramIndex++;
+  }
+
+  if (filterParams.month) {
+    conditions.push(`created_at >= $${paramIndex}::date AND created_at < ($${paramIndex}::date + INTERVAL '1 month')`);
+    values.push(`${filterParams.month}-01`);
     paramIndex++;
   }
 
@@ -288,9 +295,54 @@ export async function updateStatus(id: string, status: TicketStatus, db: DB = po
   return snakeToCamel(result.rows[0]) as unknown as Ticket;
 }
 
-export async function getStats(db: DB = pool): Promise<Record<string, unknown>> {
+export class StatusChangeError extends Error {
+  constructor(public statusCode: number, message: string) {
+    super(message);
+  }
+}
+
+// Reglas del técnico: solo puede pasar sus tickets a En progreso / Resuelto,
+// y para Resuelto debe haber subido evidencia propia en el ticket.
+export async function changeStatusAsTechnician(
+  id: string,
+  status: TicketStatus,
+  technicianId: string,
+  db: DB = pool
+): Promise<Ticket | null> {
+  if (status !== 'in_progress' && status !== 'resolved') {
+    throw new StatusChangeError(403, 'Los técnicos solo pueden cambiar a En progreso o Resuelto');
+  }
+
+  const current = await db.query('SELECT status, assigned_to FROM tickets WHERE id = $1', [id]);
+  if (current.rowCount === 0) return null;
+  const row = current.rows[0];
+  if (String(row.assigned_to) !== technicianId) {
+    throw new StatusChangeError(403, 'Solo puedes cambiar el estado de tickets asignados a ti');
+  }
+  if (row.status === 'closed' || row.status === 'cancelled') {
+    throw new StatusChangeError(403, 'Este ticket ya está cerrado o cancelado');
+  }
+
+  if (status === 'resolved') {
+    const evidence = await db.query(
+      'SELECT 1 FROM ticket_documents WHERE ticket_id = $1 AND uploaded_by = $2 LIMIT 1',
+      [id, technicianId]
+    );
+    if (evidence.rowCount === 0) {
+      throw new StatusChangeError(422, 'Debes subir evidencia del trabajo realizado antes de marcar el ticket como resuelto');
+    }
+  }
+
+  return updateStatus(id, status, db);
+}
+
+export async function getStats(db: DB = pool, month?: string): Promise<Record<string, unknown>> {
+  const monthCond = month ? `created_at >= $1::date AND created_at < ($1::date + INTERVAL '1 month')` : '';
+  const params = month ? [`${month}-01`] : [];
+  const and = monthCond ? ` AND ${monthCond}` : '';
+  const where = monthCond ? ` WHERE ${monthCond}` : '';
   const statusResult = await db.query(
-    `SELECT status, COUNT(*) as count FROM tickets GROUP BY status ORDER BY status`
+    `SELECT status, COUNT(*) as count FROM tickets${where} GROUP BY status ORDER BY status`, params
   );
   // COUNT(*) returns bigint (string from pg); normalize to number for the API
   const statusStats = snakeToCamelArray(statusResult.rows).map((row) => ({
@@ -299,7 +351,7 @@ export async function getStats(db: DB = pool): Promise<Record<string, unknown>> 
   }));
 
   const priorityResult = await db.query(
-    `SELECT priority, COUNT(*) as count FROM tickets GROUP BY priority ORDER BY priority`
+    `SELECT priority, COUNT(*) as count FROM tickets${where} GROUP BY priority ORDER BY priority`, params
   );
   const priorityStats = snakeToCamelArray(priorityResult.rows).map((row) => ({
     ...row,
@@ -307,7 +359,7 @@ export async function getStats(db: DB = pool): Promise<Record<string, unknown>> 
   }));
 
   const buildingResult = await db.query(
-    `SELECT building_name, COUNT(*) as count FROM tickets WHERE building_name IS NOT NULL GROUP BY building_name ORDER BY building_name`
+    `SELECT building_name, COUNT(*) as count FROM tickets WHERE building_name IS NOT NULL${and} GROUP BY building_name ORDER BY building_name`, params
   );
   const buildingStats = snakeToCamelArray(buildingResult.rows).map((row) => ({
     ...row,

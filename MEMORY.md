@@ -38,3 +38,8 @@ Actualizada: 2026-12-02. Este archivo registra el estado operativo verificado en
 - **Pendiente operativo**: desactivar TCP Proxy de Postgres en Railway y rotar la contraseña de `postgres` (se compartió en chat).
 - **Pendiente técnico**: tests de integración RLS contra Postgres real; test del parser PDF dentro de Vitest (el `new Function` para import dinámico no funciona en su VM; se verifica a mano); AWS SDK v3 con Node 22 ya cubierto.
 - Verificar tras el redeploy: `/health` y una importación real de PDF (los PDF de ejemplo `SolServ_(2/3).pdf`, folios 0044/0045).
+
+## Rol técnico (2026-12-02)
+- `POST/PUT/DELETE /api/tickets` solo admin. `PATCH /:id/status` para técnico: solo `in_progress`/`resolved`, solo tickets asignados a él, no sobre cerrados/cancelados, y `resolved` exige ≥1 documento con `uploaded_by` = técnico (422). Admin sin cambios.
+- Técnico solo borra sus documentos mientras el ticket esté pending/in_progress.
+- Nuevo filtro `?month=YYYY-MM` (por `created_at`) en `GET /tickets` y `/tickets/stats`. Tests: `tests/technicianStatus.test.ts` (48 pasan).

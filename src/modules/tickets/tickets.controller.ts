@@ -25,6 +25,7 @@ export const list = async (req: Request, res: Response) => {
       buildingName?: string;
       technicianName?: string;
       folio?: string;
+      month?: string;
       page?: number;
       limit?: number;
       sort?: string;
@@ -36,6 +37,7 @@ export const list = async (req: Request, res: Response) => {
       buildingName: data.buildingName,
       technicianName: data.technicianName,
       folio: data.folio,
+      month: data.month,
       page: data.page,
       limit: data.limit,
       sort: data.sort || 'created_at DESC',
@@ -134,7 +136,11 @@ export const updateStatus = async (req: Request, res: Response) => {
     }
 
     const data = result.data as { status: string };
-    const ticket = await ticketService.updateStatus(req.params.id, data.status as TicketStatus, (req as any).dbClient);
+    const requester = req.user as { id: string; role: string };
+    const db = (req as any).dbClient;
+    const ticket = requester.role === 'technician'
+      ? await ticketService.changeStatusAsTechnician(req.params.id, data.status as TicketStatus, requester.id, db)
+      : await ticketService.updateStatus(req.params.id, data.status as TicketStatus, db);
 
     if (!ticket) {
       return notFoundResponse(res, 'Ticket no encontrado');
@@ -142,6 +148,9 @@ export const updateStatus = async (req: Request, res: Response) => {
 
     successResponse(res, ticket, 'Estado del ticket actualizado');
   } catch (err: any) {
+    if (err instanceof ticketService.StatusChangeError) {
+      return errorResponse(res, err.message, err.statusCode);
+    }
     errorResponse(res, err.message || 'Error al actualizar estado', 500);
   }
 };
@@ -179,7 +188,8 @@ export const importParse = async (req: Request, res: Response) => {
 
 export const getStats = async (req: Request, res: Response) => {
   try {
-    const stats = await ticketService.getStats((req as any).dbClient);
+    const month = typeof req.query.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month) ? req.query.month : undefined;
+    const stats = await ticketService.getStats((req as any).dbClient, month);
     successResponse(res, stats, 'Estadísticas de tickets');
   } catch (err: any) {
     errorResponse(res, err.message || 'Error al obtener estadísticas', 500);
