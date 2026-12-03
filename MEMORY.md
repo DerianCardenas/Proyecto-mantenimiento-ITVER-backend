@@ -1,6 +1,6 @@
 # Memoria de trabajo — SGM-ITVER Backend
 
-Actualizada: 2026-10-26. Este archivo registra el estado operativo verificado en producción y decisiones clave del proyecto.
+Actualizada: 2026-12-02. Este archivo registra el estado operativo verificado en producción y decisiones clave del proyecto.
 
 ## Estado en producción (Railway)
 - **Servicio Backend**: Publicado y activo en `https://captivating-tenderness-production-6777.up.railway.app/api`.
@@ -31,3 +31,10 @@ Actualizada: 2026-10-26. Este archivo registra el estado operativo verificado en
 - **Fix**: `pdfjs-dist` 6 → `destroy()` está en el `loadingTask` (el importador fallaba desde el 28-nov).
 - El importador infiere edificio/aula de la descripción (p.ej. "E104" → E, 104) y convierte la fecha a ISO.
 - 004 y 005 se aplicaron a producción manualmente (SQL + ledger) para no ejecutar el `ALTER ROLE` del runner sin el `DB_PASSWORD` real.
+
+## Estado y pendientes (2026-12-02)
+- Migraciones aplicadas en Railway: 001–005. Local también. Producción y local sin tickets (limpiados a petición; adjuntos S3 borrados).
+- Catálogo: 24 edificios (A–Y sin I). Migraciones aditivas; 004/005 se aplicaron con psql + ledger (sin `ALTER ROLE`).
+- **Pendiente operativo**: desactivar TCP Proxy de Postgres en Railway y rotar la contraseña de `postgres` (se compartió en chat).
+- **Pendiente técnico**: tests de integración RLS contra Postgres real; test del parser PDF dentro de Vitest (el `new Function` para import dinámico no funciona en su VM; se verifica a mano); AWS SDK v3 con Node 22 ya cubierto.
+- Verificar tras el redeploy: `/health` y una importación real de PDF (los PDF de ejemplo `SolServ_(2/3).pdf`, folios 0044/0045).
