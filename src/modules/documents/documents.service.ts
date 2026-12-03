@@ -63,6 +63,33 @@ export async function getDocument(fileKey: string, db: DB = pool): Promise<{ doc
   return { document, downloadUrl };
 }
 
+export const EVIDENCE_MAX_FILES = 5;
+export const EVIDENCE_MAX_SIZE = 5 * 1024 * 1024;
+export const EVIDENCE_MIME_TYPES = ['image/jpeg', 'image/png'];
+
+// Evidencia del técnico: solo fotos JPG/PNG, máx. 5 MB c/u y 5 por ticket.
+export async function checkTechnicianEvidence(
+  ticketId: string,
+  userId: string,
+  file: { mimetype: string; size: number },
+  db: DB = pool
+): Promise<{ status: number; message: string } | null> {
+  if (!EVIDENCE_MIME_TYPES.includes(file.mimetype)) {
+    return { status: 400, message: 'La evidencia debe ser una foto JPG o PNG' };
+  }
+  if (file.size > EVIDENCE_MAX_SIZE) {
+    return { status: 413, message: 'Cada foto de evidencia no puede superar los 5 MB' };
+  }
+  const r = await db.query(
+    'SELECT COUNT(*)::int AS n FROM ticket_documents WHERE ticket_id = $1 AND uploaded_by = $2',
+    [ticketId, userId]
+  );
+  if ((r.rows[0]?.n ?? 0) >= EVIDENCE_MAX_FILES) {
+    return { status: 422, message: 'Solo puedes subir hasta 5 fotos de evidencia por ticket' };
+  }
+  return null;
+}
+
 // Un técnico solo borra sus propios documentos y mientras el ticket siga abierto
 // (así no puede quitar la evidencia de un ticket ya resuelto).
 export async function technicianCanDelete(id: string, userId: string, db: DB = pool): Promise<boolean> {

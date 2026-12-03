@@ -14,7 +14,12 @@ export const upload = async (req: Request, res: Response) => {
     }
 
     const ticketId = req.params.ticketId;
-    const requester = req.user as { id: string };
+    const requester = req.user as { id: string; role: string };
+
+    if (requester.role === 'technician') {
+      const rule = await documentService.checkTechnicianEvidence(ticketId, requester.id, req.file, (req as any).dbClient);
+      if (rule) return errorResponse(res, rule.message, rule.status);
+    }
 
     const document = await documentService.uploadDocument(ticketId, req.file, requester.id, (req as any).dbClient);
     successResponse(res, document, 'Documento subido exitosamente', 201);

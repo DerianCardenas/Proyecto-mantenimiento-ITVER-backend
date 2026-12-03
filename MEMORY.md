@@ -43,3 +43,4 @@ Actualizada: 2026-12-02. Este archivo registra el estado operativo verificado en
 - `POST/PUT/DELETE /api/tickets` solo admin. `PATCH /:id/status` para técnico: solo `in_progress`/`resolved`, solo tickets asignados a él, no sobre cerrados/cancelados, y `resolved` exige ≥1 documento con `uploaded_by` = técnico (422). Admin sin cambios.
 - Técnico solo borra sus documentos mientras el ticket esté pending/in_progress.
 - Nuevo filtro `?month=YYYY-MM` (por `created_at`) en `GET /tickets` y `/tickets/stats`. Tests: `tests/technicianStatus.test.ts` (48 pasan).
+- Evidencia del técnico: solo JPG/PNG, ≤5 MB c/u, máx. 5 por ticket (validado en `documents.controller` vía `checkTechnicianEvidence`).

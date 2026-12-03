@@ -24,3 +24,14 @@ describe('Multer: límite y filtro de tipos', () => {
     }
   });
 });
+
+import { checkTechnicianEvidence } from '../src/modules/documents/documents.service';
+describe('checkTechnicianEvidence', () => {
+  const db = (n: number) => ({ query: async () => ({ rows: [{ n }] }) });
+  it('solo acepta fotos JPG/PNG de hasta 5 MB y máximo 5', async () => {
+    expect(await checkTechnicianEvidence('t', 'u', { mimetype: 'application/pdf', size: 10 }, db(0))).toMatchObject({ status: 400 });
+    expect(await checkTechnicianEvidence('t', 'u', { mimetype: 'image/png', size: 5 * 1024 * 1024 + 1 }, db(0))).toMatchObject({ status: 413 });
+    expect(await checkTechnicianEvidence('t', 'u', { mimetype: 'image/jpeg', size: 1000 }, db(5))).toMatchObject({ status: 422 });
+    expect(await checkTechnicianEvidence('t', 'u', { mimetype: 'image/jpeg', size: 1000 }, db(4))).toBeNull();
+  });
+});
