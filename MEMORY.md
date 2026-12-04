@@ -1,6 +1,6 @@
 # Memoria de trabajo — SGM-ITVER Backend
 
-Actualizada: 2026-12-02. Este archivo registra el estado operativo verificado en producción y decisiones clave del proyecto.
+Actualizada: 2026-12-03. Este archivo registra el estado operativo verificado en producción y decisiones clave del proyecto.
 
 ## Estado en producción (Railway)
 - **Servicio Backend**: Publicado y activo en `https://captivating-tenderness-production-6777.up.railway.app/api`.
@@ -50,3 +50,15 @@ Actualizada: 2026-12-02. Este archivo registra el estado operativo verificado en
 - `POST /api/auth/signup`: autoregistro público de técnicos (`SignupTechnicianDto`, límite 5/hora por IP, rol `technician`, `must_change_password = false`, sin permisos extra).
 - `POST/PUT /api/technicians`: el admin puede crear técnicos y asignar/editar `canCreateTickets` y `canEditTickets`.
 - `requireTicketPermission('create' | 'edit')` en `POST /api/tickets` y `PUT /api/tickets/:id` (consulta en BD por petición). Un técnico con permiso crea tickets en `pending` asignados a sí mismo y al editar no puede modificar `status` ni `assignedTo` (cierre/completado sigue siendo exclusivo del admin). Tests: `tests/ticketPermissions.test.ts` (53 pasan).
+
+## Fixes finales, evidencias y recuperación de contraseña (2026-12-03)
+- **Migración `007_password_reset_and_rls_fix.sql`** aplicada en local y Railway (`schema_migrations`: `001`–`007`):
+  - Corrige la política RLS `UPDATE` en `users` (`"Users can update own profile"`) para admitir `app.bypass_rls = 'true'` (antes `updateTechnician` bajo `FORCE RLS` afectaba 0 filas y devolvía 404 «Técnico no encontrado»). Además `technicians.controller.ts` ahora pasa `req.dbClient` a `updateTechnician` y `deactivateTechnician`.
+  - Crea tabla `password_reset_tokens` (tokens SHA-256, expiración 60 min, `used_at`, RLS solo service, `GRANT` a `sgm_app`).
+- **Evidencias (preview y borrado)**:
+  - `s3.ts` soporta `ResponseContentDisposition` (`inline` / `attachment`); `getDocumentsByTicket` devuelve `previewUrl` inline para mostrar imágenes sin descargar.
+  - `technicianCanDelete` permite al técnico eliminar sus propias evidencias en `pending`/`in_progress` y también en `resolved` siempre que le quede ≥1 evidencia propia (para corregir/reemplazar sin dejar un ticket resuelto sin fotos).
+- **Login**: `LoginUserDto` aplica `trim().toLowerCase()` y `loginUser` consulta `LOWER(email) = LOWER($1)` (evita fallos en móvil por mayúscula inicial o espacio final).
+- **Recuperación de contraseña**: `src/services/mail.service.ts` (soporta `BREVO_API_KEY` como opción gratuita principal 300/día y `RESEND_API_KEY`; en dev sin API key imprime el enlace en consola), `POST /api/auth/forgot-password` y `POST /api/auth/reset-password` con rate-limit en memoria.
+- **Verificación**: `tsc --noEmit`, `npm run build`, `npx vitest run` (**9 archivos, 55 tests OK**).
+- **Pendiente operativo en Railway**: configurar `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` y `FRONTEND_URL` en el servicio backend; desactivar TCP Proxy público de Postgres y rotar la contraseña de `postgres`.
