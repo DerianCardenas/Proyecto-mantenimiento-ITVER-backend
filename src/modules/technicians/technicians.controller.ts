@@ -40,7 +40,7 @@ export const update = async (req: Request, res: Response) => {
   if (!parsed.success) return errorResponse(res, validationMessage(parsed.error), 400);
 
   try {
-    const technician = await technicianService.updateTechnician(req.params.id, parsed.data);
+    const technician = await technicianService.updateTechnician(req.params.id, parsed.data, (req as any).dbClient);
     if (!technician) return notFoundResponse(res, 'Técnico no encontrado');
     successResponse(res, technician, 'Técnico actualizado');
   } catch (error: any) {
@@ -51,7 +51,7 @@ export const update = async (req: Request, res: Response) => {
 
 export const remove = async (req: Request, res: Response) => {
   try {
-    const technician = await technicianService.deactivateTechnician(req.params.id);
+    const technician = await technicianService.deactivateTechnician(req.params.id, (req as any).dbClient);
     if (!technician) return notFoundResponse(res, 'Técnico no encontrado');
     successResponse(res, technician, 'Técnico desactivado');
   } catch (error: any) {

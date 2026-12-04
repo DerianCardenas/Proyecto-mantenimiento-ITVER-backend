@@ -51,10 +51,9 @@ export async function createTechnician(data: CreateTechnicianInput, opts: { must
   return toTechnician(result.rows[0]);
 }
 
-export async function updateTechnician(id: string, data: UpdateTechnicianInput): Promise<UserResponse | null> {
+export async function updateTechnician(id: string, data: UpdateTechnicianInput, db?: { query: Function }): Promise<UserResponse | null> {
   const passwordHash = data.password ? await bcrypt.hash(data.password, SALT_ROUNDS) : null;
-  const result = await withServiceClient((client) => client.query(
-    `UPDATE users
+  const sql = `UPDATE users
      SET full_name = COALESCE($1, full_name),
          email = COALESCE($2, email),
          is_active = COALESCE($3, is_active),
@@ -64,20 +63,30 @@ export async function updateTechnician(id: string, data: UpdateTechnicianInput):
          must_change_password = CASE WHEN $4 IS NOT NULL THEN true ELSE must_change_password END,
          updated_at = NOW()
      WHERE id = $5 AND role = 'technician'
-     RETURNING ${TECHNICIAN_FIELDS}`,
-    [data.fullName ?? null, data.email?.toLowerCase() ?? null, data.isActive ?? null, passwordHash, id, data.canCreateTickets ?? null, data.canEditTickets ?? null]
-  ));
+     RETURNING ${TECHNICIAN_FIELDS}`;
+  const params = [
+    data.fullName ?? null,
+    data.email?.toLowerCase() ?? null,
+    data.isActive ?? null,
+    passwordHash,
+    id,
+    data.canCreateTickets ?? null,
+    data.canEditTickets ?? null,
+  ];
+  const result = db
+    ? await db.query(sql, params)
+    : await withServiceClient((client) => client.query(sql, params));
 
   return result.rowCount ? toTechnician(result.rows[0]) : null;
 }
 
-export async function deactivateTechnician(id: string): Promise<UserResponse | null> {
-  const result = await withServiceClient((client) => client.query(
-    `UPDATE users SET is_active = false, updated_at = NOW()
+export async function deactivateTechnician(id: string, db?: { query: Function }): Promise<UserResponse | null> {
+  const sql = `UPDATE users SET is_active = false, updated_at = NOW()
      WHERE id = $1 AND role = 'technician'
-     RETURNING ${TECHNICIAN_FIELDS}`,
-    [id]
-  ));
+     RETURNING ${TECHNICIAN_FIELDS}`;
+  const result = db
+    ? await db.query(sql, [id])
+    : await withServiceClient((client) => client.query(sql, [id]));
 
   return result.rowCount ? toTechnician(result.rows[0]) : null;
 }

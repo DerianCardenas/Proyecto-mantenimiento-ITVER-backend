@@ -34,11 +34,22 @@ export function generateFileKey(originalName: string, ticketId: string): string 
   return `tickets/${ticketId}/${timestamp}-${Date.now()}.${ext}`;
 }
 
-// Generate a presigned URL for download (expires in 1 hour)
-export async function getPresignedUrl(fileKey: string): Promise<string> {
+// Generate a presigned URL (expires in 1 hour)
+export async function getPresignedUrl(
+  fileKey: string,
+  options?: { disposition?: 'inline' | 'attachment'; filename?: string }
+): Promise<string> {
+  const safeName = options?.filename?.replace(/["\\\r\n]/g, '_');
+  const contentDisposition = options?.disposition
+    ? safeName
+      ? `${options.disposition}; filename="${safeName}"`
+      : options.disposition
+    : undefined;
+
   const command = new GetObjectCommand({
     Bucket: s3Bucket,
     Key: fileKey,
+    ...(contentDisposition ? { ResponseContentDisposition: contentDisposition } : {}),
   });
   return getSignedUrl(s3Client, command, { expiresIn: 3600 });
 }

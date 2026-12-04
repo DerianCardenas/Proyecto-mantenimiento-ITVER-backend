@@ -10,6 +10,7 @@ export const MIGRATIONS = [
   { version: '004', file: '004_buildings_catalog.sql' },
   { version: '005', file: '005_ticket_request_fields.sql' },
   { version: '006', file: '006_technician_ticket_permissions.sql' },
+  { version: '007', file: '007_password_reset_and_rls_fix.sql' },
 ] as const;
 
 export const DOMAIN_TABLES = ['users', 'buildings', 'tickets', 'ticket_documents'];

@@ -47,7 +47,7 @@ export const download = async (req: Request, res: Response) => {
       return notFoundResponse(res, 'Documento no encontrado');
     }
 
-    successResponse(res, { downloadUrl: result.downloadUrl, document: result.document }, 'URL de descarga generada');
+    successResponse(res, { downloadUrl: result.downloadUrl, previewUrl: result.previewUrl, document: result.document }, 'URL de descarga generada');
   } catch (err: any) {
     errorResponse(res, err.message || 'Error al generar URL de descarga', 500);
   }
@@ -59,7 +59,7 @@ export const remove = async (req: Request, res: Response) => {
     if (requester.role === 'technician') {
       const allowed = await documentService.technicianCanDelete(req.params.id, requester.id, (req as any).dbClient);
       if (!allowed) {
-        return errorResponse(res, 'Solo puedes eliminar tus propios documentos mientras el ticket no esté resuelto', 403);
+        return errorResponse(res, 'Solo puedes eliminar tus propias evidencias mientras el ticket no esté cerrado (en tickets resueltos debe quedar al menos una evidencia)', 403);
       }
     }
     const deleted = await documentService.deleteDocument(req.params.id, (req as any).dbClient);

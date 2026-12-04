@@ -46,10 +46,25 @@ export async function getDocumentsByTicket(ticketId: string, db: DB = pool): Pro
     [ticketId]
   );
 
-  return snakeToCamelArray(result.rows) as unknown as TicketDocument[];
+  const docs = snakeToCamelArray(result.rows) as unknown as (TicketDocument & { fileKey?: string; originalName?: string; previewUrl?: string })[];
+  await Promise.all(
+    docs.map(async (doc) => {
+      if (!doc.fileKey) return;
+      try {
+        doc.previewUrl = await getPresignedUrl(doc.fileKey, {
+          disposition: 'inline',
+          filename: doc.originalName,
+        });
+      } catch {
+        // Si no hay credenciales S3 válidas en entornos de prueba, no romper el listado.
+      }
+    })
+  );
+
+  return docs;
 }
 
-export async function getDocument(fileKey: string, db: DB = pool): Promise<{ document: TicketDocument; downloadUrl: string } | null> {
+export async function getDocument(fileKey: string, db: DB = pool): Promise<{ document: TicketDocument; downloadUrl: string; previewUrl: string } | null> {
   const result = await db.query(
     `SELECT * FROM ticket_documents WHERE file_key = $1`,
     [fileKey]
@@ -57,10 +72,13 @@ export async function getDocument(fileKey: string, db: DB = pool): Promise<{ doc
 
   if (result.rowCount === 0) return null;
 
-  const document = snakeToCamel(result.rows[0]) as unknown as TicketDocument;
-  const downloadUrl = await getPresignedUrl(fileKey);
+  const document = snakeToCamel(result.rows[0]) as unknown as TicketDocument & { originalName?: string };
+  const [downloadUrl, previewUrl] = await Promise.all([
+    getPresignedUrl(fileKey, { disposition: 'attachment', filename: document.originalName }),
+    getPresignedUrl(fileKey, { disposition: 'inline', filename: document.originalName }),
+  ]);
 
-  return { document, downloadUrl };
+  return { document, downloadUrl, previewUrl };
 }
 
 export const EVIDENCE_MAX_FILES = 5;
@@ -90,15 +108,24 @@ export async function checkTechnicianEvidence(
   return null;
 }
 
-// Un técnico solo borra sus propios documentos y mientras el ticket siga abierto
-// (así no puede quitar la evidencia de un ticket ya resuelto).
+// Un técnico solo borra sus propios documentos:
+// - libremente mientras el ticket siga en pending / in_progress,
+// - en resolved solo si le quedará al menos otra evidencia propia (para poder corregir/reemplazar).
 export async function technicianCanDelete(id: string, userId: string, db: DB = pool): Promise<boolean> {
   const r = await db.query(
-    `SELECT 1 FROM ticket_documents d JOIN tickets t ON t.id = d.ticket_id
-     WHERE d.id = $1 AND d.uploaded_by = $2 AND t.status IN ('pending', 'in_progress')`,
+    `SELECT t.status,
+            (SELECT COUNT(*)::int FROM ticket_documents d2 WHERE d2.ticket_id = d.ticket_id AND d2.uploaded_by = $2) AS own_count
+     FROM ticket_documents d
+     JOIN tickets t ON t.id = d.ticket_id
+     WHERE d.id = $1 AND d.uploaded_by = $2 AND t.status IN ('pending', 'in_progress', 'resolved')`,
     [id, userId]
   );
-  return (r.rowCount ?? 0) > 0;
+  if ((r.rowCount ?? 0) === 0) return false;
+  const row = r.rows[0];
+  if (row?.status === 'resolved') {
+    return (row?.own_count ?? 0) > 1;
+  }
+  return true;
 }
 
 export async function deleteDocument(id: string, db: DB = pool): Promise<boolean> {

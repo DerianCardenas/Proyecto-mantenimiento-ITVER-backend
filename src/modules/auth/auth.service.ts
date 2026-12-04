@@ -5,12 +5,24 @@
 // ============================================================
 
 import bcrypt from 'bcrypt';
+import { createHash, randomBytes } from 'node:crypto';
 import { pool, withServiceClient } from '../../config/database';
 import { generateToken } from '../../config/auth';
 import { snakeToCamel } from '../../utils/snakeCase';
+import { sendPasswordResetEmail } from '../../services/mail.service';
 import { UserResponse } from '../../types';
 
 const SALT_ROUNDS = 12;
+const RESET_TOKEN_TTL_MINUTES = 60;
+
+function hashResetToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function frontendBaseUrl(): string {
+  const configured = process.env.FRONTEND_URL?.trim() || process.env.CORS_ORIGIN?.trim() || 'http://localhost:5173';
+  return configured.split(',')[0].trim().replace(/\/+$/, '');
+}
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, SALT_ROUNDS);
@@ -58,9 +70,10 @@ export async function registerUser(data: {
 }
 
 export async function loginUser(email: string, password: string): Promise<{ token: string; user: UserResponse }> {
+  const normalizedEmail = email.trim().toLowerCase();
   // Service context: no RLS user session exists yet during login
   const result = await withServiceClient((client) =>
-    client.query('SELECT * FROM users WHERE email = $1', [email])
+    client.query('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [normalizedEmail])
   );
 
   if (result.rowCount === 0) {
@@ -202,4 +215,73 @@ export async function changePassword(id: string, password: string, db: any = poo
     canEditTickets: Boolean(userWithoutPassword.canEditTickets),
     createdAt: userWithoutPassword.createdAt as string,
   } as UserResponse;
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const userRow = await withServiceClient(async (client) => {
+    const res = await client.query(
+      'SELECT id, email, full_name, is_active FROM users WHERE LOWER(email) = LOWER($1)',
+      [normalizedEmail]
+    );
+    if (!res.rowCount) return null;
+    const u = res.rows[0];
+    if (!u.is_active) return null;
+
+    const rawToken = randomBytes(32).toString('hex');
+    const tokenHash = hashResetToken(rawToken);
+    const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60_000);
+
+    await client.query(
+      'UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL',
+      [u.id]
+    );
+    await client.query(
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, $3)`,
+      [u.id, tokenHash, expiresAt.toISOString()]
+    );
+
+    return { email: u.email as string, fullName: u.full_name as string, rawToken };
+  });
+
+  if (!userRow) return;
+
+  const resetUrl = `${frontendBaseUrl()}/reset-password?token=${encodeURIComponent(userRow.rawToken)}`;
+  await sendPasswordResetEmail({
+    toEmail: userRow.email,
+    toName: userRow.fullName,
+    resetUrl,
+    expiresMinutes: RESET_TOKEN_TTL_MINUTES,
+  });
+}
+
+export async function resetPasswordWithToken(rawToken: string, newPassword: string): Promise<boolean> {
+  const tokenHash = hashResetToken(rawToken.trim());
+  const passwordHash = await hashPassword(newPassword);
+
+  return withServiceClient(async (client) => {
+    const tokenRes = await client.query(
+      `SELECT id, user_id
+       FROM password_reset_tokens
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+       FOR UPDATE`,
+      [tokenHash]
+    );
+
+    if (!tokenRes.rowCount) return false;
+
+    const { id: tokenId, user_id: userId } = tokenRes.rows[0];
+    const userRes = await client.query(
+      `UPDATE users
+       SET password_hash = $1, must_change_password = false, updated_at = NOW()
+       WHERE id = $2 AND is_active = true`,
+      [passwordHash, userId]
+    );
+
+    if (!userRes.rowCount) return false;
+
+    await client.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE id = $1', [tokenId]);
+    return true;
+  });
 }

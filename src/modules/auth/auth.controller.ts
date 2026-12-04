@@ -5,7 +5,7 @@
 
 import { Request, Response } from 'express';
 import { validateSync } from '../../middleware/validate';
-import { RegisterUserDto, LoginUserDto, UpdateUserDto, ChangePasswordDto } from './auth.dto';
+import { RegisterUserDto, LoginUserDto, UpdateUserDto, ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto } from './auth.dto';
 import * as authService from './auth.service';
 import { SignupTechnicianDto } from '../technicians/technicians.dto';
 import { createTechnician } from '../technicians/technicians.service';
@@ -138,5 +138,49 @@ export const signup = async (req: Request, res: Response) => {
       return errorResponse(res, 'Ya existe una cuenta con ese correo electrónico', 409);
     }
     errorResponse(res, err.message || 'No se pudo crear la cuenta', 500);
+  }
+};
+
+export const forgotPassword = async (req: Request, res: Response) => {
+  const parsed = validateSync(ForgotPasswordDto, req.body);
+  if (!parsed.success) {
+    const messages = parsed.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
+    return errorResponse(res, messages, 400);
+  }
+  try {
+    await authService.requestPasswordReset(parsed.data!.email);
+    successResponse(
+      res,
+      { sent: true },
+      'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.'
+    );
+  } catch (err: any) {
+    if (err?.message === 'MAIL_NOT_CONFIGURED') {
+      return errorResponse(
+        res,
+        'El servicio de correo aún no está configurado en el servidor. Contacta a administración.',
+        503
+      );
+    }
+    console.error('[AUTH] forgotPassword error:', err);
+    errorResponse(res, 'No se pudo procesar la solicitud de recuperación. Inténtalo más tarde.', 500);
+  }
+};
+
+export const resetPassword = async (req: Request, res: Response) => {
+  const parsed = validateSync(ResetPasswordDto, req.body);
+  if (!parsed.success) {
+    const messages = parsed.error?.issues.map((e) => e.message).join(', ') || 'Validación fallida';
+    return errorResponse(res, messages, 400);
+  }
+  try {
+    const ok = await authService.resetPasswordWithToken(parsed.data!.token, parsed.data!.password);
+    if (!ok) {
+      return errorResponse(res, 'El enlace de recuperación es inválido o ya expiró. Solicita uno nuevo.', 400);
+    }
+    successResponse(res, { reset: true }, 'Contraseña restablecida correctamente. Ya puedes iniciar sesión.');
+  } catch (err: any) {
+    console.error('[AUTH] resetPassword error:', err);
+    errorResponse(res, 'No se pudo restablecer la contraseña. Inténtalo de nuevo.', 500);
   }
 };

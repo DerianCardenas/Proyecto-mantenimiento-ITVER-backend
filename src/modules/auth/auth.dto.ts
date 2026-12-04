@@ -16,11 +16,20 @@ export const RegisterUserDto = z.object({
 });
 
 export const LoginUserDto = z.object({
-  email: z.string().email('Email inválido'),
+  email: z.string().trim().toLowerCase().email('Email inválido'),
   password: z.string().min(1, 'La contraseña es obligatoria'),
 });
 
 export const ChangePasswordDto = z.object({
+  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(128),
+});
+
+export const ForgotPasswordDto = z.object({
+  email: z.string().trim().toLowerCase().email('Ingresa un correo electrónico válido'),
+});
+
+export const ResetPasswordDto = z.object({
+  token: z.string().trim().min(16, 'Enlace de recuperación inválido'),
   password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(128),
 });
 

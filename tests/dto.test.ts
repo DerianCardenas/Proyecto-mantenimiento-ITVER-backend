@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { RegisterUserDto, LoginUserDto, ChangePasswordDto } from '../src/modules/auth/auth.dto';
+import { RegisterUserDto, LoginUserDto, ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto } from '../src/modules/auth/auth.dto';
 import { CreateTicketDto, TicketQueryDto } from '../src/modules/tickets/tickets.dto';
 import { CreateTechnicianDto, UpdateTechnicianDto } from '../src/modules/technicians/technicians.dto';
 
@@ -23,9 +23,17 @@ describe('Auth DTOs (zod 4)', () => {
     }
   });
 
-  it('rechaza email inválido en login', () => {
-    const r = LoginUserDto.safeParse({ email: 'no-es-email', password: 'x' });
-    expect(r.success).toBe(false);
+  it('rechaza email inválido en login y normaliza espacios/mayúsculas', () => {
+    expect(LoginUserDto.safeParse({ email: 'no-es-email', password: 'x' }).success).toBe(false);
+    const ok = LoginUserDto.safeParse({ email: '  Admin@ITVER.edu.mx ', password: 'x' });
+    expect(ok.success).toBe(true);
+    if (ok.success) expect(ok.data.email).toBe('admin@itver.edu.mx');
+  });
+
+  it('valida recuperación y restablecimiento de contraseña', () => {
+    expect(ForgotPasswordDto.safeParse({ email: '  Tec@itver.edu.mx ' }).success).toBe(true);
+    expect(ResetPasswordDto.safeParse({ token: 'corto', password: 'password123' }).success).toBe(false);
+    expect(ResetPasswordDto.safeParse({ token: 'a'.repeat(32), password: 'password123' }).success).toBe(true);
   });
 
   it('exige mínimo 8 caracteres al cambiar contraseña', () => {
